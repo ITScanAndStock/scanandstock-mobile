@@ -65,6 +65,73 @@ describe("BatchService.findScannedProduct", () => {
   });
 });
 
+describe("BatchService.findUnitChoice", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  const scanAnswers = (data: unknown) => {
+    mockedApi.get.mockImplementation((url: string) =>
+      Promise.resolve(url === "/product/decode" ? { data: { gtin: GTIN } } : { data }),
+    );
+  };
+
+  it("asks /product/scan for the decoded GTIN and returns the first product sold by the box (catches: decoding skipped, only the first result examined)", async () => {
+    scanAnswers([
+      { stockId: 6, designation: "A", unit: 0 },
+      { stockId: 7, designation: "B", unit: 10 },
+    ]);
+
+    const choice = await BatchService.findUnitChoice(GS1_CODE);
+
+    expect(mockedApi.get).toHaveBeenCalledWith("/product/decode", { params: { code: GS1_CODE } });
+    expect(mockedApi.get).toHaveBeenCalledWith("/product/scan", { params: { code: GTIN } });
+    expect(choice).toEqual({ stockId: 7, designation: "B", unit: 10 });
+  });
+
+  it("returns a box that holds a single unit (catches: unit > 1)", async () => {
+    scanAnswers([{ stockId: 3, designation: "C", unit: 1 }]);
+
+    expect(await BatchService.findUnitChoice(GS1_CODE)).toEqual({ stockId: 3, designation: "C", unit: 1 });
+  });
+
+  it("returns nothing for a product that is not sold by the box (catches: unit >= 0)", async () => {
+    scanAnswers([{ stockId: 6, designation: "A", unit: 0 }]);
+
+    expect(await BatchService.findUnitChoice(GS1_CODE)).toBeNull();
+  });
+
+  it("returns nothing on a 204 with an empty body (catches: crash on '')", async () => {
+    scanAnswers("");
+
+    expect(await BatchService.findUnitChoice(GS1_CODE)).toBeNull();
+  });
+
+  it("returns nothing when the API does not send unit yet (catches: unit !== 0)", async () => {
+    scanAnswers([{ stockId: 6, designation: "A" }]);
+
+    expect(await BatchService.findUnitChoice(GS1_CODE)).toBeNull();
+  });
+
+  it("returns nothing when unit is not a number (catches: type of unit not checked)", async () => {
+    scanAnswers([{ stockId: 7, designation: "B", unit: "10" }]);
+
+    expect(await BatchService.findUnitChoice(GS1_CODE)).toBeNull();
+  });
+
+  it("returns nothing for a negative unit (catches: unit !== 0 on a number)", async () => {
+    scanAnswers([{ stockId: 7, designation: "B", unit: -1 }]);
+
+    expect(await BatchService.findUnitChoice(GS1_CODE)).toBeNull();
+  });
+
+  it("returns nothing for a unit that is not a whole number (catches: integer check removed)", async () => {
+    scanAnswers([{ stockId: 7, designation: "B", unit: 2.5 }]);
+
+    expect(await BatchService.findUnitChoice(GS1_CODE)).toBeNull();
+  });
+});
+
 describe("BatchService.getBatches", () => {
   beforeEach(() => {
     vi.resetAllMocks();

@@ -11,3 +11,7 @@ export type ScannedProduct = {
   stockId: number;
   designation: string;
 };
+
+export type BoxedProduct = ScannedProduct & {
+  unit: number;
+};
