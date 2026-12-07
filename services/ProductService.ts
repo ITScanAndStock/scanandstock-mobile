@@ -1,6 +1,6 @@
 import { AxiosErrorType } from "../model/ApiError";
 import { StatsModel, StatsResponse } from "../model/Stats";
-import { Method, StockModel } from "../model/Stock";
+import { Method, StockModel, UnitChoice } from "../model/Stock";
 import HeaderStore from "../state/HeaderStore";
 import { sentUnder } from "./AccountResponse";
 import apiClient from "./ApiService";
@@ -8,6 +8,14 @@ import { movementErrorToast } from "./MovementErrorToast";
 import ToastService from "./ToastService";
 
 export const MOVEMENT_PAGE_SIZE = 20;
+
+const UNITS_LABEL = "Nombre d'unités";
+
+function successMessage(message: string): string {
+  const [first, ...others] = message.split("<br/>");
+  const units = others.map((line) => line.trim()).find((line) => line.startsWith(UNITS_LABEL));
+  return units ? `${first}\n${units}` : first;
+}
 
 class ProductService {
   async getMovementsPage(accountId: string, offset: number): Promise<StatsModel[]> {
@@ -21,19 +29,13 @@ class ProductService {
     code: string,
     method: Method,
     force?: boolean,
+    choice?: UnitChoice,
   ): Promise<StockModel> {
     try {
-      let stockModel;
-      if (force) {
-        stockModel = this.getStockModel(code, method, force);
-      } else {
-        stockModel = this.getStockModel(code, method);
-      }
+      const stockModel = this.getStockModel(code, method, force, choice);
       const response = await apiClient.put<any>("/product/stock", stockModel);
 
-      // Afficher un message de succès
-      const message = response.data.message.split("<br/>");
-      ToastService.success(message[0], "Succès");
+      ToastService.success(successMessage(response.data.message), "Succès");
 
       return response.data;
     } catch (error) {
@@ -57,13 +59,14 @@ class ProductService {
       throw error;
     }
   }
-  getStockModel(scan: string, method: Method, force?: boolean): StockModel {
+  getStockModel(scan: string, method: Method, force?: boolean, choice?: UnitChoice): StockModel {
     const stockModel = new StockModel();
     stockModel.code = scan;
     stockModel.action = method;
     if (force) {
       stockModel.force = true;
     }
+    stockModel.updateUnit = method === Method.increase && choice === "unit";
     return stockModel;
   }
 }
