@@ -49,6 +49,7 @@ import ScanBadge from "./ScanBadge";
 import ScanLoader from "./ScanLoader";
 import { ROUND_BUTTON } from "./RoundButton";
 import TorchButton from "./TorchButton";
+import UnitSheet from "./UnitSheet";
 import Viewfinder from "./Viewfinder";
 import ZoomResetButton from "./ZoomResetButton";
 import { useCameraControls } from "../hooks/useCameraControls";
@@ -59,10 +60,12 @@ import ProductService from "../services/ProductService";
 import { movementDirection } from "../services/MovementDirection";
 import { BatchChoiceFeedback, createBatchChoice } from "../services/BatchChoice";
 import { createScanGate } from "../services/ScanGate";
+import { UnitChoiceFeedback, createUnitChoice } from "../services/UnitChoice";
 
 const INITIAL_METHOD = Method.decrease;
 const BANNER_DURATION_MS = 5000;
 const OVERLAY_CARD_MAX_WIDTH = 560;
+const SCAN_CANCELLED_MESSAGE = "Vous avez annulé le scan";
 
 export type ScannerViewHandle = {
   open: () => void;
@@ -110,6 +113,20 @@ export default function ScannerView({ active, onClose, ref }: ScannerViewProps) 
     }),
   );
   const batchState = useSyncExternalStore(batchChoice.subscribe, batchChoice.getState);
+  const [unitChoice] = useState(() =>
+    createUnitChoice({
+      gate: scanGate,
+      service: {
+        findUnitChoice: (code) => BatchService.findUnitChoice(code),
+        scan: (code, method, force, choice) => ProductService.scan(code, method, force, choice),
+      },
+      isTracingEnabled: HeaderStore.isTracingEnabled,
+      isBadgeValid,
+      scanSent,
+      now: Date.now,
+    }),
+  );
+  const unitState = useSyncExternalStore(unitChoice.subscribe, unitChoice.getState);
   const activeAccountId = activeAccount?.id;
 
   const batchFeedback = useMemo<BatchChoiceFeedback>(
@@ -128,6 +145,32 @@ export default function ScannerView({ active, onClose, ref }: ScannerViewProps) 
     }),
     [afterWrite, sounds],
   );
+
+  const unitFeedback = useMemo<UnitChoiceFeedback>(
+    () => ({
+      onSucceeded: () => {
+        afterWrite();
+        Vibration.vibrate(100);
+        sounds.success();
+      },
+      onFailed: (toast) => {
+        if (toast) {
+          ToastService.error(...toast);
+        }
+        Vibration.vibrate(100);
+        sounds.error();
+      },
+    }),
+    [afterWrite, sounds],
+  );
+
+  const cancelUnitChoice = useCallback(() => {
+    if (unitChoice.getState().kind !== "open") {
+      return;
+    }
+    unitChoice.cancel();
+    ToastService.info(SCAN_CANCELLED_MESSAGE);
+  }, [unitChoice]);
 
   const lastScan = movements[0] ?? null;
   const lastScanDirection = lastScan ? movementDirection(lastScan) : null;
@@ -162,6 +205,7 @@ export default function ScannerView({ active, onClose, ref }: ScannerViewProps) 
       close: () => {
         activeRef.current = false;
         batchChoice.cameraClosed();
+        unitChoice.cameraClosed();
         scanGate.cameraClosed(Date.now());
         cameraClosed();
         for (const timer of [bannerTimeoutRef, badgeTimeoutRef]) {
@@ -175,7 +219,7 @@ export default function ScannerView({ active, onClose, ref }: ScannerViewProps) 
         cameraRef.current?.pausePreview();
       },
     }),
-    [handleMethodChange, scanGate, batchChoice, cameraOpened, cameraClosed],
+    [handleMethodChange, scanGate, batchChoice, unitChoice, cameraOpened, cameraClosed],
   );
 
   const handleCameraReady = () => {
@@ -257,7 +301,7 @@ export default function ScannerView({ active, onClose, ref }: ScannerViewProps) 
                     style: "cancel",
                     onPress: () => {
                       scanGate.alertCancelled(Date.now());
-                      ToastService.info("Vous avez annulé le scan");
+                      ToastService.info(SCAN_CANCELLED_MESSAGE);
                     },
                   },
                   {
@@ -288,9 +332,13 @@ export default function ScannerView({ active, onClose, ref }: ScannerViewProps) 
           });
       };
 
-      sendScan(false);
+      if (method === Method.increase) {
+        unitChoice.start(cleanedCode, () => sendScan(false));
+      } else {
+        sendScan(false);
+      }
     },
-    [scanGate, batchChoice, batchFeedback, method, afterWrite, sounds, scanSent],
+    [scanGate, batchChoice, batchFeedback, unitChoice, method, afterWrite, sounds, scanSent],
   );
 
   const handleScan = ({ data, bounds }: BarcodeScanningResult) => {
@@ -317,13 +365,25 @@ export default function ScannerView({ active, onClose, ref }: ScannerViewProps) 
     return () => subscription.remove();
   }, [batchState.kind, batchChoice]);
 
+  useEffect(() => {
+    if (unitState.kind !== "open") {
+      return;
+    }
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      cancelUnitChoice();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [unitState.kind, cancelUnitChoice]);
+
   // The remembered batch belongs to the account and the session: forgotten on a switch and at logout.
   useEffect(
     () => () => {
       batchChoice.cameraClosed();
+      unitChoice.cameraClosed();
       batchChoice.forgetRememberedBatches();
     },
-    [batchChoice, activeAccountId],
+    [batchChoice, unitChoice, activeAccountId],
   );
 
   useEffect(() => {
@@ -452,9 +512,23 @@ export default function ScannerView({ active, onClose, ref }: ScannerViewProps) 
         />
       ) : null}
 
+      {unitState.kind === "open" || unitState.kind === "sending" ? (
+        <UnitSheet
+          designation={unitState.designation}
+          unit={unitState.unit}
+          onChoose={(choice) => unitChoice.choose(choice, unitFeedback)}
+          onCancel={cancelUnitChoice}
+        />
+      ) : null}
+
       <ScanLoader
         visible={
-          isProcessing || isBadgeProcessing || batchState.kind === "loading" || batchState.kind === "sending"
+          isProcessing ||
+          isBadgeProcessing ||
+          batchState.kind === "loading" ||
+          batchState.kind === "sending" ||
+          unitState.kind === "loading" ||
+          unitState.kind === "sending"
         }
       />
     </View>

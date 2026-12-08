@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import type { StyleProp, ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors } from "../constants/colors";
@@ -25,6 +26,16 @@ export default function SheetFrame({ accessibilityLabel, children }: SheetFrameP
   );
 }
 
+type SheetCancelButtonProps = { onCancel: () => void; style?: StyleProp<ViewStyle> };
+
+export function SheetCancelButton({ onCancel, style }: SheetCancelButtonProps) {
+  return (
+    <Pressable style={[styles.action, styles.cancel, style]} onPress={onCancel} accessible={true} accessibilityRole="button">
+      <Text style={styles.cancelText}>Annuler</Text>
+    </Pressable>
+  );
+}
+
 type SheetActionsProps = {
   confirmLabel: string;
   confirmColor: string;
@@ -36,11 +47,9 @@ type SheetActionsProps = {
 export function SheetActions({ confirmLabel, confirmColor, confirmAccessibilityLabel, onConfirm, onCancel }: SheetActionsProps) {
   return (
     <View style={styles.actions}>
-      <Pressable style={[styles.action, styles.cancel]} onPress={onCancel} accessible={true} accessibilityRole="button">
-        <Text style={styles.cancelText}>Annuler</Text>
-      </Pressable>
+      <SheetCancelButton onCancel={onCancel} style={styles.inRow} />
       <Pressable
-        style={[styles.action, { backgroundColor: confirmColor }]}
+        style={[styles.action, styles.inRow, { backgroundColor: confirmColor }]}
         onPress={onConfirm}
         accessible={true}
         accessibilityRole="button"
@@ -82,8 +91,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
   },
-  action: {
+  inRow: {
     flex: 1,
+  },
+  action: {
     height: 52,
     borderRadius: 14,
     alignItems: "center",
