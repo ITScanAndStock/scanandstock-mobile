@@ -7,6 +7,7 @@ type MovementError = {
 export type ErrorToastArgs = [message: string, title?: string, durationMs?: number];
 
 export const GENERIC_MESSAGE = "Erreur lors du scan du produit";
+export const BADGE_EXPIRED_TOAST: ErrorToastArgs = ["Scannez votre badge, puis rescannez le produit.", "Badge expiré"];
 const KIT_OUT_OF_STOCK_HEADER = "RUPTURE STOCK :";
 const BADGE_TOAST_MS = 6000;
 const BATCH_CHOICE_CODE = 222;
@@ -52,6 +53,10 @@ export function isBatchChoiceRequired(response: MovementError["response"]): bool
   return typeof data === "object" && data !== null && "code" in data && data.code === BATCH_CHOICE_CODE;
 }
 
+export function isLeftToTheScreen(response: MovementError["response"]): boolean {
+  return response?.status === 409 || isBatchChoiceRequired(response);
+}
+
 export function movementErrorToast({ response, badgeSent, tracingEnabled }: MovementError): ErrorToastArgs | null {
   if (!response) {
     // The stock may have moved server-side, so the scan is never replayed.
@@ -60,7 +65,7 @@ export function movementErrorToast({ response, badgeSent, tracingEnabled }: Move
       "Pas de réponse du serveur",
     ];
   }
-  if (response.status === 409 || isBatchChoiceRequired(response)) {
+  if (isLeftToTheScreen(response)) {
     return null;
   }
   if (response.status === 417) {

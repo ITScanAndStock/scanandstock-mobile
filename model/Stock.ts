@@ -25,3 +25,5 @@ export enum Method {
   increase,
   decrease,
 }
+
+export type UnitChoice = "box" | "unit";

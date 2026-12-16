@@ -102,6 +102,90 @@ describe("ProductService", () => {
     expect(mockedToast.success).toHaveBeenCalledWith("OK", "Succès");
   });
 
+  describe("unit choice", () => {
+    function sentBody() {
+      return mockedApi.put.mock.calls[0][1];
+    }
+
+    beforeEach(() => {
+      mockedApi.put.mockResolvedValue({ data: { message: "OK<br/>detail" } });
+    });
+
+    it("sends a stock entry chosen by the unit with updateUnit true (catches: choice not passed from scan to getStockModel)", async () => {
+      await ProductService.scan("CODE123", Method.increase, false, "unit");
+
+      expect(sentBody()).toMatchObject({ action: Method.increase, updateUnit: true, force: false });
+    });
+
+    it("sends a stock entry chosen by the box with updateUnit false (catches: updateUnit hard-coded to true)", async () => {
+      await ProductService.scan("CODE123", Method.increase, false, "box");
+
+      expect(sentBody()).toMatchObject({ updateUnit: false, force: false });
+    });
+
+    it("sends the stockId of the product the choice was asked about (catches: stockId dropped, so the API picks its own product for the code)", async () => {
+      await ProductService.scan("CODE123", Method.increase, false, "unit", 42);
+
+      expect(sentBody()).toMatchObject({ code: "CODE123", stockId: 42, updateUnit: true });
+    });
+
+    it("leaves stockId at 0 on a scan sent without a choice (catches: stockId required)", async () => {
+      await ProductService.scan("CODE123", Method.increase);
+
+      expect(sentBody()).toMatchObject({ code: "CODE123", stockId: 0 });
+    });
+
+    it("never sends a stock exit by the unit (catches: unit set on a decrease)", async () => {
+      await ProductService.scan("CODE123", Method.decrease, false, "unit");
+
+      expect(sentBody()).toMatchObject({ action: Method.decrease, updateUnit: false });
+    });
+
+    it("keeps force next to the unit choice (catches: choice dropped on the forced path)", async () => {
+      await ProductService.scan("CODE123", Method.increase, true, "unit");
+
+      expect(sentBody()).toMatchObject({ updateUnit: true, force: true });
+    });
+  });
+
+  describe("success toast", () => {
+    it("adds the units line to the first line when the API sends one (catches: only [0] kept)", async () => {
+      mockedApi.put.mockResolvedValue({
+        data: { message: "Produit ajouté : X!<br/>Nouveau stock : 3 <br/> Nombre d'unités : 5" },
+      });
+
+      await ProductService.scan("CODE123", Method.increase, false, "unit");
+
+      expect(mockedToast.success).toHaveBeenCalledWith(
+        "Produit ajouté : X!\nNombre d'unités : 5",
+        "Succès",
+      );
+    });
+
+    it("keeps the first line alone when the third line is not the units line (catches: message[2] shown for any message)", async () => {
+      mockedApi.put.mockResolvedValue({
+        data: { message: "Produit ajouté : X!<br/>Nouveau stock : 3 <br/> Péremption : 2027-01-01" },
+      });
+
+      await ProductService.scan("CODE123", Method.increase);
+
+      expect(mockedToast.success).toHaveBeenCalledWith("Produit ajouté : X!", "Succès");
+    });
+
+    it("finds the units line by its label wherever it stands (catches: line picked by its rank)", async () => {
+      mockedApi.put.mockResolvedValue({
+        data: { message: "Produit ajouté : X!<br/> Nombre d'unités : 5 <br/>Nouveau stock : 3" },
+      });
+
+      await ProductService.scan("CODE123", Method.increase, false, "unit");
+
+      expect(mockedToast.success).toHaveBeenCalledWith(
+        "Produit ajouté : X!\nNombre d'unités : 5",
+        "Succès",
+      );
+    });
+  });
+
   it("sends the scan only once when no answer comes back", async () => {
     const failure = { code: "ECONNABORTED", message: "timeout" };
     mockedApi.put

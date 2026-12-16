@@ -2,6 +2,7 @@ import { AxiosErrorType } from "@/model/ApiError";
 import { Batch, BatchIdentity, ScannedProduct } from "@/model/Batch";
 import { orderBatches } from "./BatchOrder";
 import {
+  BADGE_EXPIRED_TOAST,
   ErrorToastArgs,
   GENERIC_MESSAGE,
   isBatchChoiceRequired,
@@ -142,7 +143,7 @@ export function createBatchChoice({
     rememberedBatches.remember(stockId, batch);
     if (isTracingEnabled() && !isBadgeValid()) {
       cancel();
-      feedback.onFailed("Scannez votre badge, puis rescannez le produit.", "Badge expiré");
+      feedback.onFailed(...BADGE_EXPIRED_TOAST);
       return;
     }
     const run = generation;

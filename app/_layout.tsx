@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast, {
   ErrorToast,
+  SuccessToast,
   type ToastConfig,
 } from "react-native-toast-message";
 
@@ -22,17 +23,21 @@ import { StatsProvider } from "@/context/StatsContext";
 import CustomSplashScreen from "../components/CustomSplashScreen";
 import RootNavigator from "./RootNavigator";
 
+const MULTILINE_TOAST = { height: undefined, minHeight: 60, paddingVertical: 8 };
+
 const toastConfig: ToastConfig = {
+  success: (props) => (
+    <SuccessToast
+      {...props}
+      text2NumberOfLines={2}
+      style={{ borderLeftColor: "#69C779", ...MULTILINE_TOAST }}
+    />
+  ),
   error: (props) => (
     <ErrorToast
       {...props}
       text2NumberOfLines={3}
-      style={{
-        borderLeftColor: "#FE6301",
-        height: undefined,
-        minHeight: 60,
-        paddingVertical: 8,
-      }}
+      style={{ borderLeftColor: "#FE6301", ...MULTILINE_TOAST }}
     />
   ),
 };
