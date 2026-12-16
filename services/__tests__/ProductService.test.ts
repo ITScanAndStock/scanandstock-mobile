@@ -123,6 +123,18 @@ describe("ProductService", () => {
       expect(sentBody()).toMatchObject({ updateUnit: false, force: false });
     });
 
+    it("sends the stockId of the product the choice was asked about (catches: stockId dropped, so the API picks its own product for the code)", async () => {
+      await ProductService.scan("CODE123", Method.increase, false, "unit", 42);
+
+      expect(sentBody()).toMatchObject({ code: "CODE123", stockId: 42, updateUnit: true });
+    });
+
+    it("leaves stockId at 0 on a scan sent without a choice (catches: stockId required)", async () => {
+      await ProductService.scan("CODE123", Method.increase);
+
+      expect(sentBody()).toMatchObject({ code: "CODE123", stockId: 0 });
+    });
+
     it("never sends a stock exit by the unit (catches: unit set on a decrease)", async () => {
       await ProductService.scan("CODE123", Method.decrease, false, "unit");
 

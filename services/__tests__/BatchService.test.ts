@@ -76,10 +76,10 @@ describe("BatchService.findUnitChoice", () => {
     );
   };
 
-  it("asks /product/scan for the decoded GTIN and returns the first product sold by the box (catches: decoding skipped, only the first result examined)", async () => {
+  it("asks /product/scan for the decoded GTIN and returns its first product when sold by the box (catches: decoding skipped, last result returned)", async () => {
     scanAnswers([
-      { stockId: 6, designation: "A", unit: 0 },
       { stockId: 7, designation: "B", unit: 10 },
+      { stockId: 8, designation: "C", unit: 5 },
     ]);
 
     const choice = await BatchService.findUnitChoice(GS1_CODE);
@@ -87,6 +87,15 @@ describe("BatchService.findUnitChoice", () => {
     expect(mockedApi.get).toHaveBeenCalledWith("/product/decode", { params: { code: GS1_CODE } });
     expect(mockedApi.get).toHaveBeenCalledWith("/product/scan", { params: { code: GTIN } });
     expect(choice).toEqual({ stockId: 7, designation: "B", unit: 10 });
+  });
+
+  it("returns nothing when only a later product is sold by the box (catches: any boxed result picked, so the sheet asks about a product the entry may not update)", async () => {
+    scanAnswers([
+      { stockId: 6, designation: "A", unit: 0 },
+      { stockId: 7, designation: "B", unit: 10 },
+    ]);
+
+    expect(await BatchService.findUnitChoice(GS1_CODE)).toBeNull();
   });
 
   it("returns a box that holds a single unit (catches: unit > 1)", async () => {

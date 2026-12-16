@@ -7,14 +7,14 @@ import { ScanGate } from "./ScanGate";
 export type UnitChoiceState =
   | { kind: "closed" }
   | { kind: "loading" }
-  | { kind: "open" | "sending"; code: string; designation: string; unit: number };
+  | { kind: "open" | "sending"; code: string; stockId: number; designation: string; unit: number };
 
 type UnitChoiceOptions = {
   gate: ScanGate;
   service: {
     findUnitChoice: (code: string) => Promise<BoxedProduct | null>;
     // Shows the movement's own toast, on success and on a refusal it knows.
-    scan: (code: string, method: Method, force: boolean, choice: Choice) => Promise<unknown>;
+    scan: (code: string, method: Method, force: boolean, choice: Choice, stockId: number) => Promise<unknown>;
   };
   isTracingEnabled: () => boolean;
   isBadgeValid: () => boolean;
@@ -58,7 +58,7 @@ export function createUnitChoice({ gate, service, isTracingEnabled, isBadgeValid
       return;
     }
     gate.alertOpened();
-    setState({ kind: "open", code, designation: product.designation, unit: product.unit });
+    setState({ kind: "open", code, ...product });
   };
 
   const cancel = () => {
@@ -83,7 +83,7 @@ export function createUnitChoice({ gate, service, isTracingEnabled, isBadgeValid
     gate.alertForced(now());
     setState({ ...state, kind: "sending" });
     try {
-      await service.scan(state.code, Method.increase, false, choice);
+      await service.scan(state.code, Method.increase, false, choice, state.stockId);
     } catch (error) {
       if (run === generation) {
         gate.sendFinished(false);

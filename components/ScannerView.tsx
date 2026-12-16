@@ -118,7 +118,7 @@ export default function ScannerView({ active, onClose, ref }: ScannerViewProps) 
       gate: scanGate,
       service: {
         findUnitChoice: (code) => BatchService.findUnitChoice(code),
-        scan: (code, method, force, choice) => ProductService.scan(code, method, force, choice),
+        scan: (code, method, force, choice, stockId) => ProductService.scan(code, method, force, choice, stockId),
       },
       isTracingEnabled: HeaderStore.isTracingEnabled,
       isBadgeValid,

@@ -15,8 +15,10 @@ class BatchService {
   }
 
   async findUnitChoice(code: string): Promise<BoxedProduct | null> {
-    const boxed = (await this.scanResults(code)).find(isSoldByTheBox);
-    return boxed ? { stockId: boxed.stockId, designation: boxed.designation, unit: boxed.unit } : null;
+    const [first] = await this.scanResults(code);
+    return first && isSoldByTheBox(first)
+      ? { stockId: first.stockId, designation: first.designation, unit: first.unit }
+      : null;
   }
 
   async getBatches(stockId: number): Promise<Batch[]> {

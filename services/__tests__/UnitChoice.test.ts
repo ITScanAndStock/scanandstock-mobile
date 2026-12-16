@@ -39,7 +39,7 @@ function setup({ tracing = false, badgeValid = true } = {}) {
   const sends: Deferred<unknown>[] = [];
   const service = {
     findUnitChoice: vi.fn((_code: string) => product.promise),
-    scan: vi.fn((_code: string, _method: Method, _force: boolean, _choice: UnitChoice) => {
+    scan: vi.fn((_code: string, _method: Method, _force: boolean, _choice: UnitChoice, _stockId: number) => {
       calls.push("scan");
       const send = deferred<unknown>();
       sends.push(send);
@@ -105,24 +105,24 @@ describe("createUnitChoice", () => {
     harness.product.resolve(BOXED);
     await flush();
 
-    expect(harness.choice.getState()).toEqual({ kind: "open", code: CODE, designation: "Fraise 856", unit: 10 });
+    expect(harness.choice.getState()).toEqual({ kind: "open", code: CODE, stockId: 42, designation: "Fraise 856", unit: 10 });
     expect(harness.calls).toEqual(["alertOpened"]);
     expect(harness.service.scan).not.toHaveBeenCalled();
     expect(harness.onNoSheet).not.toHaveBeenCalled();
     expect(harness.gate.isBusy()).toBe(true);
   });
 
-  it.each(["unit", "box"] as const)("sends one stock entry by the %s once chosen: scanSent, alertForced, the send, sendFinished, then onSucceeded (catches: choice not passed on, direction read elsewhere, alertForced dropped)", async (picked) => {
+  it.each(["unit", "box"] as const)("sends one stock entry by the %s once chosen: scanSent, alertForced, the send, sendFinished, then onSucceeded (catches: choice not passed on, stockId of the asked product not sent, direction read elsewhere, alertForced dropped)", async (picked) => {
     const harness = setup();
     await openSheet(harness);
 
     harness.choose(picked);
-    expect(harness.choice.getState()).toEqual({ kind: "sending", code: CODE, designation: "Fraise 856", unit: 10 });
+    expect(harness.choice.getState()).toEqual({ kind: "sending", code: CODE, stockId: 42, designation: "Fraise 856", unit: 10 });
     harness.sends[0].resolve({ message: "Produit ajouté" });
     await flush();
 
     expect(harness.service.scan).toHaveBeenCalledTimes(1);
-    expect(harness.service.scan).toHaveBeenCalledWith(CODE, Method.increase, false, picked);
+    expect(harness.service.scan).toHaveBeenCalledWith(CODE, Method.increase, false, picked, 42);
     expect(harness.calls).toEqual(["alertOpened", "scanSent", "alertForced", "scan", "sendFinished", "onSucceeded"]);
     // Catches: a second toast on top of the service's.
     expect(harness.onSucceeded).toHaveBeenCalledWith();
@@ -240,7 +240,7 @@ describe("createUnitChoice", () => {
 
     harness.choose("unit");
 
-    expect(harness.service.scan).toHaveBeenCalledWith(CODE, Method.increase, false, "unit");
+    expect(harness.service.scan).toHaveBeenCalledWith(CODE, Method.increase, false, "unit", 42);
   });
 
   it("frees the gate on a refusal the service already told, without a second toast (catches: gate left busy, double toast)", async () => {

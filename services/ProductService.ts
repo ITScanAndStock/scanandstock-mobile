@@ -30,9 +30,10 @@ class ProductService {
     method: Method,
     force?: boolean,
     choice?: UnitChoice,
+    stockId?: number,
   ): Promise<StockModel> {
     try {
-      const stockModel = this.getStockModel(code, method, force, choice);
+      const stockModel = this.getStockModel(code, method, force, choice, stockId);
       const response = await apiClient.put<any>("/product/stock", stockModel);
 
       ToastService.success(successMessage(response.data.message), "Succès");
@@ -59,9 +60,10 @@ class ProductService {
       throw error;
     }
   }
-  getStockModel(scan: string, method: Method, force?: boolean, choice?: UnitChoice): StockModel {
+  getStockModel(scan: string, method: Method, force?: boolean, choice?: UnitChoice, stockId = 0): StockModel {
     const stockModel = new StockModel();
     stockModel.code = scan;
+    stockModel.stockId = stockId;
     stockModel.action = method;
     if (force) {
       stockModel.force = true;
